@@ -613,6 +613,7 @@ pub enum Request {
     ApplicationGloballyActivated(pid_t),
     WindowMaybeDestroyed(WindowId),
     CloseWindow(Option<WindowServerId>),
+    CloseApplicationWindow(Option<WindowServerId>),
 
     SetWindowFrames(
         Vec<(WindowId, CGRect)>,
@@ -1505,6 +1506,34 @@ impl State {
                 }
                 if !event::post_command_w(self.pid) {
                     warn!(pid = self.pid, ?window_server_id, "Failed to post Command-W");
+                }
+            }
+            Request::CloseApplicationWindow(window_server_id) => {
+                if let Some(wsid) = window_server_id
+                    && let Err(err) = window_server::make_key_window(self.pid, wsid)
+                {
+                    warn!(pid = self.pid, ?wsid, ?err, "Failed to focus application close target");
+                    return Ok(false);
+                }
+                let target = match window_server_id {
+                    Some(wsid) => self
+                        .windows
+                        .values()
+                        .find(|w| w.window_server_id == Some(wsid))
+                        .map(|w| w.elem.clone()),
+                    None => self.app.main_window().ok(),
+                };
+                if let Some(elem) = target
+                    && elem.press_close_button().is_ok()
+                {
+                    return Ok(false);
+                }
+                if !event::post_command_shift_w(self.pid) {
+                    warn!(
+                        pid = self.pid,
+                        ?window_server_id,
+                        "Failed to post Command-Shift-W application close request"
+                    );
                 }
             }
             Request::RefreshWindowInventory(token) => {

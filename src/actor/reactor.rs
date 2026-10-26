@@ -2637,6 +2637,13 @@ impl Reactor {
                     window_server_id.map(WindowServerId::new),
                 );
             }
+            Event::Command(Command::Reactor(ReactorCommand::CloseApplicationWindow {
+                window_server_id,
+            })) => {
+                return command_workflow::handle_close_application_window(
+                    window_server_id.map(WindowServerId::new),
+                );
+            }
             Event::Command(Command::Reactor(ReactorCommand::FocusWindow {
                 window_id,
                 window_server_id,
@@ -3218,14 +3225,22 @@ impl Reactor {
         }
 
         if let Some(request) = outcome.close_window {
-            let (target, window_server_id) = match request {
+            let (target, window_server_id, application_close) = match request {
                 CloseWindowRequest::Window(wsid) => {
-                    (self.state.windows.tracked_window_id(wsid), Some(wsid))
+                    (self.state.windows.tracked_window_id(wsid), Some(wsid), false)
                 }
-                CloseWindowRequest::Focused => (self.main_window(), None),
+                CloseWindowRequest::Focused => (self.main_window(), None, false),
+                CloseWindowRequest::ApplicationWindow(wsid) => {
+                    (self.state.windows.tracked_window_id(wsid), Some(wsid), true)
+                }
+                CloseWindowRequest::ApplicationFocused => (self.main_window(), None, true),
             };
             if let Some(window) = target {
-                self.request_close_window(window.pid, window_server_id);
+                if application_close {
+                    self.request_close_application_window(window.pid, window_server_id);
+                } else {
+                    self.request_close_window(window.pid, window_server_id);
+                }
             } else {
                 warn!(?window_server_id, "Close target not found");
             }
@@ -6284,6 +6299,23 @@ impl Reactor {
                     pid,
                     ?window_server_id,
                     "Failed to send close window request: {}",
+                    err
+                );
+            }
+        }
+    }
+
+    fn request_close_application_window(
+        &mut self,
+        pid: pid_t,
+        window_server_id: Option<WindowServerId>,
+    ) {
+        if let Some(app) = self.app_manager.apps.get(&pid) {
+            if let Err(err) = app.handle.send(Request::CloseApplicationWindow(window_server_id)) {
+                warn!(
+                    pid,
+                    ?window_server_id,
+                    "Failed to send close application window request: {}",
                     err
                 );
             }

@@ -673,7 +673,7 @@ impl Apps {
                     ));
                 }
                 Request::Raise(..) => todo!(),
-                Request::CloseWindow(..) => todo!(),
+                Request::CloseWindow(..) | Request::CloseApplicationWindow(..) => todo!(),
             }
         }
         debug!(?events);

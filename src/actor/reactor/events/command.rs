@@ -264,6 +264,12 @@ pub fn handle_close_window(
     Ok(EventOutcome::no_change().with_close_window(window_server_id))
 }
 
+pub fn handle_close_application_window(
+    window_server_id: Option<WindowServerId>,
+) -> anyhow::Result<EventOutcome> {
+    Ok(EventOutcome::no_change().with_close_application_window(window_server_id))
+}
+
 pub fn handle_config_updated(
     config: &mut Config,
     layout: &mut LayoutManager,

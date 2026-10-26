@@ -107,6 +107,30 @@ pub fn post_command_w(pid: crate::sys::app::pid_t) -> bool {
     true
 }
 
+/// Ask an application to handle its standard Command-Shift-W close-window action.
+///
+/// Unlike Command-W, this asks tabbed applications such as Firefox to close the
+/// native window rather than its selected tab.
+pub fn post_command_shift_w(pid: crate::sys::app::pid_t) -> bool {
+    let Some(key_down) = CGEvent::new_keyboard_event(None, KEYCODE_W, true) else {
+        return false;
+    };
+    let Some(key_up) = CGEvent::new_keyboard_event(None, KEYCODE_W, false) else {
+        return false;
+    };
+
+    for event in [&key_down, &key_up] {
+        CGEvent::set_flags(Some(event), CGEventFlags::MaskCommand | CGEventFlags::MaskShift);
+        CGEvent::set_integer_value_field(
+            Some(event),
+            CGEventField::EventSourceUserData,
+            RIFT_SYNTHETIC_EVENT_MARKER,
+        );
+        CGEvent::post_to_pid(pid, Some(event));
+    }
+    true
+}
+
 pub fn is_rift_synthetic_event(event: &CGEvent) -> bool {
     CGEvent::integer_value_field(Some(event), CGEventField::EventSourceUserData)
         == RIFT_SYNTHETIC_EVENT_MARKER

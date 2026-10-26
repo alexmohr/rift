@@ -45,6 +45,8 @@ pub(crate) struct TopologyReassignment {
 pub(crate) enum CloseWindowRequest {
     Focused,
     Window(WindowServerId),
+    ApplicationFocused,
+    ApplicationWindow(WindowServerId),
 }
 
 /// Follow-up work requested by an event workflow.
@@ -360,6 +362,17 @@ impl EventOutcome {
         self
     }
 
+    pub(crate) fn with_close_application_window(
+        mut self,
+        window_server_id: Option<WindowServerId>,
+    ) -> Self {
+        self.close_window = Some(match window_server_id {
+            Some(window) => CloseWindowRequest::ApplicationWindow(window),
+            None => CloseWindowRequest::ApplicationFocused,
+        });
+        self
+    }
+
     pub(crate) fn with_stdout_line(mut self, line: String) -> Self {
         self.stdout_lines.push(line);
         self
@@ -467,6 +480,12 @@ mod tests {
         assert_eq!(
             EventOutcome::no_change().with_close_window(Some(window)).close_window,
             Some(CloseWindowRequest::Window(window))
+        );
+        assert_eq!(
+            EventOutcome::no_change()
+                .with_close_application_window(None)
+                .close_window,
+            Some(CloseWindowRequest::ApplicationFocused)
         );
     }
 }
