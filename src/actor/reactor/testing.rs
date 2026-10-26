@@ -735,7 +735,7 @@ impl Apps {
                     events.push(Event::StackFinished(authority.generation));
                 }
                 Request::Focus(..) | Request::Stack(..) => {}
-                Request::CloseWindow(..) => todo!(),
+                Request::CloseWindow(..) | Request::CloseApplicationWindow(..) => todo!(),
             }
         }
         debug!(?events);

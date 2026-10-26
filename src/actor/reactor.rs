@@ -2598,6 +2598,19 @@ impl Reactor {
                 self.cycle_workspace_windows(changes, backwards);
                 return Ok(());
             }
+            Event::Command(Command::Reactor(ReactorCommand::CloseApplicationWindow {
+                window_server_id,
+            })) => {
+                let server = window_server_id.map(WindowServerId::new);
+                let target = server
+                    .map_or_else(|| self.main_window(), |id| self.windows.tracked_window_id(id));
+                if let Some(window) = target {
+                    self.request_close_application_window(window.pid, server);
+                } else {
+                    warn!(?server, "Close target not found");
+                }
+                return Ok(());
+            }
             Event::Command(Command::Reactor(ReactorCommand::FocusWindow {
                 window_id,
                 window_server_id,
@@ -6128,6 +6141,23 @@ impl Reactor {
                     pid,
                     ?window_server_id,
                     "Failed to send close window request: {}",
+                    err
+                );
+            }
+        }
+    }
+
+    fn request_close_application_window(
+        &mut self,
+        pid: pid_t,
+        window_server_id: Option<WindowServerId>,
+    ) {
+        if let Some(app) = self.apps.get(&pid) {
+            if let Err(err) = app.handle.send(Request::CloseApplicationWindow(window_server_id)) {
+                warn!(
+                    pid,
+                    ?window_server_id,
+                    "Failed to send close application window request: {}",
                     err
                 );
             }

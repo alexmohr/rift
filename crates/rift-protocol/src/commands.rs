@@ -242,6 +242,10 @@ pub enum ReactorCommand {
     FocusDisplay(DisplaySelector),
     #[command(skip)]
     CloseWindow { window_server_id: Option<u32> },
+    /// Ask the owning application to close the selected native window using
+    /// its standard close-window action (Command-Shift-W on macOS).
+    #[command(skip)]
+    CloseApplicationWindow { window_server_id: Option<u32> },
     #[command(group = 3, order = 36)]
     MoveWindowToDisplay {
         selector: DisplaySelector,
