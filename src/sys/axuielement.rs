@@ -361,6 +361,19 @@ impl AXUIElement {
         }
     }
 
+    /// Presses the window's close button, closing the native window.
+    pub fn press_close_button(&self) -> Result<()> {
+        let value = self.copy_required_attribute("AXCloseButton")?;
+        let button = AXUIElement::new(self.downcast::<RawAXUIElement>(value)?);
+        let action = CFString::from_static_str("AXPress");
+        let status = unsafe { button.inner.perform_action(action.as_ref()) };
+        if status == AXError::Success {
+            Ok(())
+        } else {
+            Err(Error::Ax(status))
+        }
+    }
+
     fn set_attribute_value(&self, name: &CFString, value: &CFType) -> Result<()> {
         let status = unsafe { self.inner.set_attribute_value(name, value) };
         if status == AXError::Success {

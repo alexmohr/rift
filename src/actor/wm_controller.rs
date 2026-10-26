@@ -158,6 +158,8 @@ pub enum WmCmd {
     DismissMissionControl,
     #[command(group = 0, order = 11)]
     CloseWindow,
+    #[command(group = 0, label = "Close application window", order = 12)]
+    CloseApplicationWindow,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -533,6 +535,11 @@ impl WmController {
             Command(Wm(CloseWindow)) => {
                 self.events_tx.send(reactor::Event::Command(reactor::Command::Reactor(
                     reactor::ReactorCommand::CloseWindow { window_server_id: None },
+                )));
+            }
+            Command(Wm(CloseApplicationWindow)) => {
+                self.events_tx.send(reactor::Event::Command(reactor::Command::Reactor(
+                    reactor::ReactorCommand::CloseApplicationWindow { window_server_id: None },
                 )));
             }
             Command(Wm(Exec(cmd))) => {
