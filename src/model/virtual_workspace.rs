@@ -349,6 +349,8 @@ pub struct WorkspaceStore {
     pub(crate) settings: VirtualWorkspaceSettings,
     #[serde(skip)]
     pub layout_settings: LayoutSettings,
+    #[serde(skip)]
+    startup_seeded: bool,
 }
 
 /// A rule's `display` only applies in global mode; say so rather than ignore it silently.
@@ -678,6 +680,7 @@ impl WorkspaceStore {
             active_workspace_per_space: HashMap::default(),
             settings: config.clone(),
             layout_settings: layout_settings.clone(),
+            startup_seeded: false,
         }
     }
 
@@ -887,6 +890,7 @@ impl WorkspaceStore {
             return;
         }
         self.update_display_count(display_count);
+        let seed_every_display = !std::mem::replace(&mut self.startup_seeded, true);
         if self.effective_mode() == WorkspaceMode::Global
             && self.scope_ids(spaces[0]).next().is_none()
         {
@@ -912,6 +916,15 @@ impl WorkspaceStore {
             }
         } else {
             for &space in spaces {
+                if seed_every_display
+                    && self.effective_mode() == WorkspaceMode::Global
+                    && self.order.len() < MAX_WORKSPACES
+                    && self.workspaces_on(space).next().is_none()
+                {
+                    let id = self.append_default_workspace(space);
+                    self.active_workspace_per_space.insert(space, SpaceActivation::showing(id));
+                    continue;
+                }
                 self.ensure_space_initialized(space);
             }
         }
@@ -1780,9 +1793,12 @@ mod tests {
             ..Default::default()
         };
         let mut store = WorkspaceStore::new_with_config(&settings, &LayoutSettings::default());
-        let original = store.create_workspace(a, None).unwrap();
         store.ensure_visible_spaces(&[a, b], 2, |_| None);
-        assert_eq!(store.catalog().count(), 1);
+        assert_eq!(store.catalog().count(), 2);
+        let startup = store.active_workspace(b).unwrap();
+        assert_eq!(store[startup].space, b);
+        let mut store = WorkspaceStore::new_with_config(&settings, &LayoutSettings::default());
+        let original = store.create_workspace(a, None).unwrap();
         assert_eq!(store.active_workspace(b), None);
         assert!(store.transfer_workspace(original, b, None, WorkspaceTransferReason::Explicit));
         assert_eq!(store.active_workspace(a), None);
