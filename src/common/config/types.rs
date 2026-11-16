@@ -72,6 +72,13 @@ pub struct VirtualWorkspaceSettings {
     /// Remember the focused window in each workspace.
     #[setting(label = "Preserve workspace focus", aliases = "remember active focus")]
     pub preserve_focus_per_workspace: bool,
+    #[serde(default = "yes")]
+    /// Exit a window's fullscreen state when another window in its workspace receives focus.
+    #[setting(
+        label = "Exit fullscreen on other focus",
+        aliases = "unfullscreen leave fullscreen focus auto exit"
+    )]
+    pub exit_fullscreen_on_other_focus: bool,
     #[serde(default)]
     /// Return to the previous workspace when the active workspace is selected again.
     #[setting(
@@ -212,6 +219,7 @@ impl Default for VirtualWorkspaceSettings {
             default_workspace_count: default_workspace_count(),
             auto_assign_windows: true,
             preserve_focus_per_workspace: true,
+            exit_fullscreen_on_other_focus: true,
             workspace_auto_back_and_forth: false,
             prevent_wrapping: false,
             workspace_names: default_workspace_names(),
