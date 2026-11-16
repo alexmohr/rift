@@ -2110,6 +2110,34 @@ impl LayoutSystem for ScrollingLayoutSystem {
         })
     }
 
+    fn clear_fullscreen_except(
+        &mut self,
+        layout: LayoutId,
+        except: Option<WindowId>,
+    ) -> Vec<WindowId> {
+        let Some(state) = self.layouts.get_mut(layout) else {
+            return Vec::new();
+        };
+        let stale: Vec<WindowId> = state
+            .fullscreen
+            .iter()
+            .chain(state.fullscreen_within_gaps.iter())
+            .filter(|wid| Some(**wid) != except)
+            .copied()
+            .collect();
+        let mut cleared = Vec::new();
+        for wid in stale {
+            let removed = state.fullscreen.remove(&wid) | state.fullscreen_within_gaps.remove(&wid);
+            if removed {
+                cleared.push(wid);
+            }
+        }
+        if !cleared.is_empty() {
+            state.restore_fullscreen_view();
+        }
+        cleared
+    }
+
     fn join_selection_with_direction(&mut self, layout: LayoutId, direction: Direction) {
         if !matches!(direction, Direction::Left | Direction::Right) {
             return;
@@ -2803,6 +2831,25 @@ pub(crate) mod tests {
         assert_eq!(f.frame(3).origin.x, 500.0);
         f.focus(Direction::Left);
         assert_eq!(f.frame(2).origin.x, 0.0);
+    }
+
+    #[test]
+    fn clear_fullscreen_except_exits_other_fullscreens() {
+        let mut f = Fixture::new(3);
+        f.prepare();
+        f.select(2);
+        f.system.toggle_fullscreen_of_selection(f.layout);
+        f.select(3);
+        f.system.toggle_fullscreen_within_gaps_of_selection(f.layout);
+        assert!(f.system.has_any_fullscreen_node(f.layout));
+
+        assert_eq!(f.system.clear_fullscreen_except(f.layout, Some(wid(3))), vec![
+            wid(2)
+        ]);
+        assert!(f.system.has_any_fullscreen_node(f.layout));
+
+        assert_eq!(f.system.clear_fullscreen_except(f.layout, None), vec![wid(3)]);
+        assert!(!f.system.has_any_fullscreen_node(f.layout));
     }
 
     #[test]

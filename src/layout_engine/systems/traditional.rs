@@ -1077,6 +1077,29 @@ impl LayoutSystem for TraditionalLayoutSystem {
         })
     }
 
+    fn clear_fullscreen_except(
+        &mut self,
+        layout: LayoutId,
+        except: Option<WindowId>,
+    ) -> Vec<WindowId> {
+        let root = self.root(layout);
+        let candidates: Vec<(NodeId, Option<WindowId>)> = root
+            .traverse_preorder(&self.tree.map)
+            .map(|node| (node, self.window_at(node)))
+            .filter(|(node, _)| self.tree.data.layout.is_effectively_fullscreen(*node))
+            .collect();
+        let mut cleared = Vec::new();
+        for (node, window) in candidates {
+            if window.is_none() || window == except {
+                continue;
+            }
+            self.tree.data.layout.set_fullscreen(node, false);
+            self.tree.data.layout.set_fullscreen_within_gaps(node, false);
+            cleared.extend(window);
+        }
+        cleared
+    }
+
     fn join_selection_with_direction(&mut self, layout: LayoutId, direction: Direction) {
         if !self.inactive.is_empty() && self.find_best_focus_target(self.root(layout)).is_none() {
             return;
@@ -3153,6 +3176,26 @@ mod tests {
     use crate::layout_engine::{Direction, LayoutKind};
 
     fn w(idx: u32) -> WindowId { WindowId::new(1, idx) }
+
+    #[test]
+    fn clear_fullscreen_except_exits_other_fullscreens() {
+        let mut system = TraditionalLayoutSystem::default();
+        let layout = system.create_layout();
+        system.add_window_after_selection(layout, w(1));
+        system.add_window_after_selection(layout, w(2));
+
+        assert!(system.select_window(layout, w(1)));
+        system.toggle_fullscreen_of_selection(layout);
+        assert!(system.select_window(layout, w(2)));
+        system.toggle_fullscreen_within_gaps_of_selection(layout);
+        assert!(system.has_any_fullscreen_node(layout));
+
+        assert_eq!(system.clear_fullscreen_except(layout, Some(w(2))), vec![w(1)]);
+        assert!(system.has_any_fullscreen_node(layout));
+
+        assert_eq!(system.clear_fullscreen_except(layout, None), vec![w(2)]);
+        assert!(!system.has_any_fullscreen_node(layout));
+    }
 
     #[test]
     fn window_in_direction_prefers_leftmost_when_moving_right() {

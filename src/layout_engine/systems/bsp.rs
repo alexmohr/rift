@@ -1380,6 +1380,22 @@ mod tests {
     }
 
     #[test]
+    fn clear_fullscreen_except_exits_other_fullscreens() {
+        let (mut system, layout) = tiled(&[1, 2, 3]);
+        assert!(system.select_window(layout, w(2)));
+        system.toggle_fullscreen_of_selection(layout);
+        assert!(system.select_window(layout, w(3)));
+        system.toggle_fullscreen_within_gaps_of_selection(layout);
+        assert!(system.has_any_fullscreen_node(layout));
+
+        assert_eq!(system.clear_fullscreen_except(layout, Some(w(3))), vec![w(2)]);
+        assert!(system.has_any_fullscreen_node(layout));
+
+        assert_eq!(system.clear_fullscreen_except(layout, None), vec![w(3)]);
+        assert!(!system.has_any_fullscreen_node(layout));
+    }
+
+    #[test]
     fn moving_a_stack_keeps_its_membership_and_fullscreen_state() {
         use crate::layout_engine::WindowDropAction::Stack;
 
@@ -2331,6 +2347,35 @@ impl LayoutSystem for BspLayoutSystem {
         } else {
             false
         }
+    }
+
+    fn clear_fullscreen_except(
+        &mut self,
+        layout: LayoutId,
+        except: Option<WindowId>,
+    ) -> Vec<WindowId> {
+        let Some(state) = self.layouts.get(layout).copied() else {
+            return Vec::new();
+        };
+        let nodes: Vec<NodeId> = state.root.traverse_preorder(&self.tree.map).collect();
+        let mut cleared = Vec::new();
+        for node in nodes {
+            let exited = match self.kind.get_mut(node) {
+                Some(NodeKind::Leaf {
+                    window: Some(wid),
+                    fullscreen,
+                    fullscreen_within_gaps,
+                    ..
+                }) if Some(*wid) != except && (*fullscreen || *fullscreen_within_gaps) => {
+                    *fullscreen = false;
+                    *fullscreen_within_gaps = false;
+                    Some(*wid)
+                }
+                _ => None,
+            };
+            cleared.extend(exited);
+        }
+        cleared
     }
 
     fn join_selection_with_direction(&mut self, layout: LayoutId, direction: Direction) {
