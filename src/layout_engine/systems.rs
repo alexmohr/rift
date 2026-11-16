@@ -293,6 +293,15 @@ pub trait LayoutSystem: Serialize + for<'de> Deserialize<'de> {
     fn toggle_fullscreen_of_selection(&mut self, layout: LayoutId) -> Vec<WindowId>;
     fn toggle_fullscreen_within_gaps_of_selection(&mut self, layout: LayoutId) -> Vec<WindowId>;
     fn has_any_fullscreen_node(&self, layout: LayoutId) -> bool;
+    /// Exit fullscreen on every window in the layout except `except`.
+    /// Returns the windows whose fullscreen state was cleared.
+    fn clear_fullscreen_except(
+        &mut self,
+        _layout: LayoutId,
+        _except: Option<WindowId>,
+    ) -> Vec<WindowId> {
+        Vec::new()
+    }
 
     fn join_selection_with_direction(&mut self, _layout: LayoutId, _direction: Direction) {}
     fn consume_or_expel_selection(&mut self, layout: LayoutId, direction: Direction) {
@@ -394,6 +403,13 @@ macro_rules! delegate_traditional_layout_system {
         }
         fn has_any_fullscreen_node(&self, layout: LayoutId) -> bool {
             self.inner.has_any_fullscreen_node(layout)
+        }
+        fn clear_fullscreen_except(
+            &mut self,
+            layout: LayoutId,
+            except: Option<WindowId>,
+        ) -> Vec<WindowId> {
+            self.inner.clear_fullscreen_except(layout, except)
         }
     };
     () => {
