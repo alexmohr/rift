@@ -2254,6 +2254,20 @@ impl LayoutEngine {
                 if self.floating.is_floating(wid) {
                     self.focused_window = Some(wid);
                     self.floating.set_last_focus(Some(wid));
+                    if self.workspaces.settings.exit_fullscreen_on_other_focus {
+                        let workspace = self
+                            .workspaces
+                            .workspace_for_window(window_store, space, wid)
+                            .or_else(|| self.workspaces.active_workspace(space));
+                        let exited =
+                            self.exit_workspace_fullscreen(window_store, space, workspace, wid);
+                        if exited {
+                            return EventResponse {
+                                changed: true,
+                                ..EventResponse::default()
+                            };
+                        }
+                    }
                 } else if let Some((ws_id, layout)) = self.workspaces.active_layout_for_space(space)
                 {
                     if !self.workspaces[ws_id].layout_system.contains_window(layout, wid) {
@@ -2274,12 +2288,15 @@ impl LayoutEngine {
                         let _ = self.workspaces[ws_id].layout_system.select_window(layout, wid);
                     }
                     self.workspaces.set_last_focused_window(space, ws_id, Some(wid));
+                    let fullscreen_exited = self.workspaces.settings.exit_fullscreen_on_other_focus
+                        && self.exit_workspace_fullscreen(window_store, space, Some(ws_id), wid);
                     return EventResponse {
-                        changed: selection_changed
-                            && matches!(
-                                self.active_layout_mode_at(space),
-                                LayoutMode::Scrolling | LayoutMode::Floating
-                            ),
+                        changed: fullscreen_exited
+                            || (selection_changed
+                                && matches!(
+                                    self.active_layout_mode_at(space),
+                                    LayoutMode::Scrolling | LayoutMode::Floating
+                                )),
                         ..EventResponse::default()
                     };
                 } else {
@@ -3124,6 +3141,37 @@ impl LayoutEngine {
             return false;
         };
         self.workspaces[ws_id].layout_system.has_any_fullscreen_node(layout_id)
+    }
+
+    /// Exit the fullscreen state of every window in `workspace` except `except`,
+    /// covering both layout-managed fullscreen nodes and floating fullscreen windows.
+    fn exit_workspace_fullscreen(
+        &mut self,
+        window_store: &WindowStore,
+        space: SpaceId,
+        workspace: Option<VirtualWorkspaceId>,
+        except: WindowId,
+    ) -> bool {
+        let Some(workspace) = workspace else {
+            return false;
+        };
+        let mut exited = false;
+        if let Some(layout) = self.workspaces.active_layout(space, workspace)
+            && !self.workspaces[workspace]
+                .layout_system
+                .clear_fullscreen_except(layout, Some(except))
+                .is_empty()
+        {
+            exited = true;
+        }
+        let floating_windows = self.active_floating_windows_in_workspace(window_store, space);
+        for wid in floating_windows {
+            if wid != except && self.floating.fullscreen_kind(wid).is_some() {
+                self.floating.set_fullscreen(wid, None);
+                exited = true;
+            }
+        }
+        exited
     }
 
     pub fn workspace_has_fullscreen(
@@ -4497,6 +4545,159 @@ mod tests {
 
         assert_eq!(response.focus_window, Some(focused));
         assert_eq!(engine.selected_window(space), Some(focused));
+    }
+
+    #[test]
+    fn focusing_another_window_exits_fullscreen_in_the_same_workspace() {
+        let mut window_store = WindowStore::default();
+        let mut engine = test_engine();
+        let space = SpaceId::new(44);
+        let windows = [WindowId::new(1, 1), WindowId::new(1, 2)];
+        let visible_spaces = vec![space];
+        let visible_space_centers = HashMap::default();
+
+        let _ = engine.handle_event(
+            &mut window_store,
+            LayoutEvent::SpaceExposed(space, CGSize::new(1200.0, 800.0)),
+        );
+        let _ = engine.handle_event(
+            &mut window_store,
+            LayoutEvent::windows_observed(
+                space,
+                1,
+                windows
+                    .into_iter()
+                    .map(|window| window_layout_info(window, CGSize::new(300.0, 500.0)))
+                    .collect(),
+                None,
+            ),
+        );
+        let _ =
+            engine.handle_event(&mut window_store, LayoutEvent::WindowFocused(space, windows[0]));
+
+        let response = engine.handle_command(
+            &mut window_store,
+            Some(space),
+            &visible_spaces,
+            &visible_space_centers,
+            LayoutCommand::ToggleFullscreen,
+        );
+
+        assert!(response.changed);
+        assert!(engine.active_workspace_for_space_has_fullscreen(space));
+
+        // Focusing the fullscreen window itself keeps it fullscreen.
+        let response =
+            engine.handle_event(&mut window_store, LayoutEvent::WindowFocused(space, windows[0]));
+        assert!(!response.response.changed);
+        assert!(engine.active_workspace_for_space_has_fullscreen(space));
+
+        let response =
+            engine.handle_event(&mut window_store, LayoutEvent::WindowFocused(space, windows[1]));
+        assert!(response.response.changed);
+        assert!(!engine.active_workspace_for_space_has_fullscreen(space));
+    }
+
+    #[test]
+    fn fullscreen_survives_other_focus_when_exit_on_focus_is_disabled() {
+        let workspace_settings = VirtualWorkspaceSettings {
+            exit_fullscreen_on_other_focus: false,
+            ..Default::default()
+        };
+        let mut window_store = WindowStore::default();
+        let mut engine = LayoutEngine::new(&workspace_settings, &LayoutSettings::default(), None);
+        let space = SpaceId::new(45);
+        let windows = [WindowId::new(1, 1), WindowId::new(1, 2)];
+        let visible_spaces = vec![space];
+        let visible_space_centers = HashMap::default();
+
+        let _ = engine.handle_event(
+            &mut window_store,
+            LayoutEvent::SpaceExposed(space, CGSize::new(1200.0, 800.0)),
+        );
+        let _ = engine.handle_event(
+            &mut window_store,
+            LayoutEvent::windows_observed(
+                space,
+                1,
+                windows
+                    .into_iter()
+                    .map(|window| window_layout_info(window, CGSize::new(300.0, 500.0)))
+                    .collect(),
+                None,
+            ),
+        );
+        let _ =
+            engine.handle_event(&mut window_store, LayoutEvent::WindowFocused(space, windows[0]));
+
+        let response = engine.handle_command(
+            &mut window_store,
+            Some(space),
+            &visible_spaces,
+            &visible_space_centers,
+            LayoutCommand::ToggleFullscreen,
+        );
+
+        assert!(response.changed);
+        assert!(engine.active_workspace_for_space_has_fullscreen(space));
+
+        let response =
+            engine.handle_event(&mut window_store, LayoutEvent::WindowFocused(space, windows[1]));
+        assert!(!response.response.changed);
+        assert!(engine.active_workspace_for_space_has_fullscreen(space));
+    }
+
+    #[test]
+    fn focusing_another_window_exits_floating_window_fullscreen() {
+        let mut window_store = WindowStore::default();
+        let mut engine = test_engine();
+        let space = SpaceId::new(46);
+        let windows = [WindowId::new(1, 1), WindowId::new(1, 2)];
+        let visible_spaces = vec![space];
+        let visible_space_centers = HashMap::default();
+
+        let _ = engine.handle_event(
+            &mut window_store,
+            LayoutEvent::SpaceExposed(space, CGSize::new(1200.0, 800.0)),
+        );
+        let _ = engine.handle_event(
+            &mut window_store,
+            LayoutEvent::windows_observed(
+                space,
+                1,
+                windows
+                    .into_iter()
+                    .map(|window| window_layout_info(window, CGSize::new(300.0, 500.0)))
+                    .collect(),
+                None,
+            ),
+        );
+        let _ =
+            engine.handle_event(&mut window_store, LayoutEvent::WindowFocused(space, windows[0]));
+        engine.handle_command(
+            &mut window_store,
+            Some(space),
+            &visible_spaces,
+            &visible_space_centers,
+            LayoutCommand::ToggleWindowFloating,
+        );
+        engine.handle_command(
+            &mut window_store,
+            Some(space),
+            &visible_spaces,
+            &visible_space_centers,
+            LayoutCommand::ToggleFullscreen,
+        );
+
+        assert_eq!(
+            engine.floating.fullscreen_kind(windows[0]),
+            Some(FloatingFullscreenKind::Full)
+        );
+
+        let response =
+            engine.handle_event(&mut window_store, LayoutEvent::WindowFocused(space, windows[1]));
+        assert!(response.response.changed);
+        assert_eq!(engine.floating.fullscreen_kind(windows[0]), None);
     }
 
     #[test]
