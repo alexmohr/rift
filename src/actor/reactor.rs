@@ -2584,10 +2584,8 @@ impl Reactor {
                 window_server_id,
             })) => {
                 let server = window_server_id.map(WindowServerId::new);
-                let target = server.map_or_else(
-                    || self.main_window(),
-                    |id| self.state.windows.tracked_window_id(id),
-                );
+                let target = server
+                    .map_or_else(|| self.main_window(), |id| self.windows.tracked_window_id(id));
                 if let Some(window) = target {
                     self.request_close_application_window(window.pid, server);
                 } else {
@@ -6136,7 +6134,7 @@ impl Reactor {
         pid: pid_t,
         window_server_id: Option<WindowServerId>,
     ) {
-        if let Some(app) = self.app_manager.apps.get(&pid) {
+        if let Some(app) = self.apps.get(&pid) {
             if let Err(err) = app.handle.send(Request::CloseApplicationWindow(window_server_id)) {
                 warn!(
                     pid,
