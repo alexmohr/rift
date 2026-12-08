@@ -1634,7 +1634,12 @@ impl State {
                 if let Some(wsid) = window_server_id
                     && let Err(err) = window_server::make_key_window(self.pid, wsid)
                 {
-                    warn!(pid = self.pid, ?wsid, ?err, "Failed to focus application close target");
+                    warn!(
+                        pid = self.pid,
+                        ?wsid,
+                        ?err,
+                        "Failed to focus application close target"
+                    );
                     return Ok(false);
                 }
                 let target = match window_server_id {
