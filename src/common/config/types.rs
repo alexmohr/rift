@@ -862,7 +862,7 @@ pub struct GestureSettings {
     #[serde(default = "yes")]
     #[setting(label = "Consume macOS workspace swipe", group = "main")]
     pub consume_dock_swipe: bool,
-    /// Invert horizontal direction (swap next/prev)
+    /// Reverse the meaning of left and right swipes.
     #[serde(default)]
     #[setting(label = "Invert direction", group = "main")]
     pub invert_horizontal_swipe: bool,
@@ -870,11 +870,11 @@ pub struct GestureSettings {
     #[serde(default = "default_swipe_vertical_tolerance")]
     #[setting(label = "Vertical tolerance", group = "advanced")]
     pub swipe_vertical_tolerance: f64,
-    /// If true, attempt to skip empty workspaces on swipe (if supported)
+    /// Skip workspaces with no windows when swiping.
     #[serde(default)]
     #[setting(label = "Skip empty workspaces", group = "main")]
     pub skip_empty: bool,
-    /// Number of fingers required for swipe (default = 3)
+    /// Number of fingers required for a workspace swipe.
     #[serde(default = "default_swipe_fingers")]
     #[setting(label = "Fingers", group = "main")]
     pub fingers: usize,
@@ -882,11 +882,11 @@ pub struct GestureSettings {
     #[serde(default = "default_distance_pct")]
     #[setting(label = "Distance (%)", group = "advanced", scale = 100.0)]
     pub distance_pct: f64,
-    /// Enable haptic feedback when a swipe commits
+    /// Provide a tactile pulse when a workspace swipe is recognized.
     #[serde(default = "yes")]
     #[setting(label = "Haptic feedback", group = "main")]
     pub haptics_enabled: bool,
-    /// Haptic feedback pattern (generic | alignment | level_change)
+    /// Pattern of tactile feedback used for workspace swipes.
     #[serde(default)]
     #[setting(label = "Haptic pattern", group = "advanced", choices)]
     pub haptic_pattern: HapticPattern,
@@ -1126,7 +1126,8 @@ pub struct MenuBarSettings {
     #[setting(label = "Show fullscreen indicator", enabled_by = "enabled")]
     pub show_fullscreen_indicator: bool,
     #[serde(default = "default_layout_folder")]
-    /// Folder containing custom layout indicator images.
+    /// Folder containing saved .ron layouts shown in the menu bar’s restore menus. ~ expands to
+    /// your home directory.
     #[setting(label = "Layout folder", custom, enabled_by = "enabled")]
     pub layout_folder: PathBuf,
 }
@@ -1694,11 +1695,11 @@ pub struct MasterStackSettings {
     #[serde(flatten)]
     #[setting(ignore)]
     pub base: BaseLayoutSettings,
-    /// Fraction of space reserved for the master area (0.05..0.95)
+    /// Fraction of the tiling area reserved for the master side, from 0.05 through 0.95.
     #[serde(default = "default_master_stack_ratio")]
     #[setting(label = "Master width", custom)]
     pub master_ratio: f64,
-    /// Number of windows kept in the master area (>= 1)
+    /// Number of windows kept on the master side. Must be at least 1.
     #[serde(default = "default_master_stack_count")]
     #[setting(label = "Master windows")]
     pub master_count: usize,
@@ -1734,7 +1735,7 @@ pub struct ScrollingGestureSettings {
     #[serde(default)]
     #[setting(order = 0)]
     pub enabled: bool,
-    /// Invert horizontal direction (swap left/right)
+    /// Reverse the meaning of left and right column swipes.
     #[serde(default)]
     #[setting(label = "Invert horizontal direction", order = 1)]
     pub invert_horizontal: bool,
@@ -1742,7 +1743,7 @@ pub struct ScrollingGestureSettings {
     #[serde(default = "default_swipe_vertical_tolerance")]
     #[setting(order = 5)]
     pub vertical_tolerance: f64,
-    /// Number of fingers required for scroll gesture
+    /// Number of fingers required for a column swipe.
     #[serde(default = "default_swipe_fingers")]
     #[setting(order = 2)]
     pub fingers: usize,

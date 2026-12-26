@@ -14,15 +14,15 @@ const RIFT_PLIST: &str = "git.acsandmann.rift";
 
 #[derive(Subcommand)]
 pub enum ServiceCommands {
-    /// Install the per-user launchd service
+    /// Install the background service for your account
     Install,
-    /// Uninstall the per-user launchd service
+    /// Remove the stopped service from your account
     Uninstall,
-    /// Start (or bootstrap) the service
+    /// Start Rift in the background
     Start,
-    /// Stop (or bootout/kill) the service
+    /// Stop Rift and leave the service installed
     Stop,
-    /// Restart the service (kickstart -k)
+    /// Restart Rift after an update or a change to Accessibility access
     Restart,
 }
 

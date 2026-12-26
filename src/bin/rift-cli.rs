@@ -191,11 +191,11 @@ enum WindowCommands {
         #[arg(long, requires = "window_id")]
         window_server_id: Option<String>,
     },
-    /// Toggle window floating state
+    /// Float the focused window or return it to the tiled layout
     ToggleFloat,
     /// Toggle fullscreen mode (fills the whole screen, ignores outer gaps)
     ToggleFullscreen,
-    /// Toggle fullscreen within configured outer gaps (respects outer gaps / fills tiling area)
+    /// Fill the available area inside the outer gaps. Run again to restore the window
     ToggleFullscreenWithinGaps,
     /// Grow the current window size (increments by ~5%).
     ResizeGrow {
@@ -209,17 +209,13 @@ enum WindowCommands {
         #[arg(long, value_enum, default_value_t = CliResizeOrientation::Horizontal)]
         orientation: CliResizeOrientation,
     },
-    /// Resize the selected window by a fractional amount.
-    /// - Pass a signed floating value: positive to grow, negative to shrink.
-    /// - The value is a fraction of the current size (e.g. `0.05` = 5%).
-    /// Examples:
-    ///   rift-cli execute window resize-by --amount 0.05    # grow by 5%
-    ///   rift-cli execute window resize-by --amount -0.10   # shrink by 10%
+    /// Grow the selection with a positive fraction or shrink it with a negative one. For example,
+    /// `--amount -0.10` shrinks it by 10%.
     ResizeBy {
         #[arg(long)]
         amount: f64,
     },
-    /// Close a window as if its close button was pressed, or Command-W if it has none
+    /// Close a window as you would with Command–W
     Close {
         /// Optional window server ID; defaults to the focused window
         #[arg(long, visible_alias = "window-server-id")]
@@ -264,9 +260,9 @@ struct LayoutFileSelection {
 
 #[derive(Subcommand)]
 enum SpaceCommands {
-    /// Toggle whether rift manages the current macOS space
+    /// Turn window management on or off for the current macOS Space
     ToggleActivated,
-    /// Switch to an adjacent macOS space (Mission Control spaces, not virtual workspaces)
+    /// Switch to an adjacent macOS desktop
     Switch {
         /// Direction to switch (left, right, up, down)
         direction: String,
@@ -291,7 +287,7 @@ enum WorkspaceCommands {
     },
     /// Create a new workspace
     Create,
-    /// Switch to the last workspace
+    /// Return to the previously active workspace
     Last,
     /// Set layout mode for a workspace (or active workspace when omitted)
     SetLayout {
@@ -305,37 +301,37 @@ enum WorkspaceCommands {
 
 #[derive(Subcommand)]
 enum LayoutCommands {
-    /// Move selection up the tree
+    /// Select the group that contains the current selection
     Ascend,
-    /// Move selection down the tree
+    /// Select a child of the current group
     Descend,
     /// Move the selected node in a direction
     MoveNode { direction: String },
-    /// Join the selected window with neighbor in a direction
+    /// Group the selected window with its neighbor in the chosen direction
     JoinWindow { direction: String },
     /// Join with a neighbor, or unjoin when the selected window is already joined
     ConsumeOrExpelWindow { direction: String },
     /// Toggle stacked state for the selected container
     ToggleStack,
-    /// Global orientation toggle that works consistently across layout modes (and between splits/stacks)
+    /// Switch between horizontal and vertical arrangements
     ToggleOrientation,
     /// Even out split sizes along each axis (bsp and traditional layouts only)
     Balance,
     /// Unjoin previously joined windows
     Unjoin,
-    /// Toggle floating on the focused selection (tree focus)
+    /// Switch focus between tiled and floating windows
     ToggleFocusFloat,
-    /// Adjust master ratio by a delta (master/stack layout only)
+    /// Change how much space the main area occupies in Master Stack
     AdjustMasterRatio { delta: f64 },
-    /// Adjust master count by a delta (master/stack layout only)
+    /// Change how many windows share the main area in Master Stack
     AdjustMasterCount { delta: i32 },
-    /// Promote the selected window into the master area (master/stack layout only)
+    /// Move the selected window into the main area in Master Stack
     PromoteToMaster,
-    /// Swap the first master with the first stack window (master/stack layout only)
+    /// Swap the first main window with the first supporting window in Master Stack
     SwapMasterStack,
-    /// Rotate windows toward the first master slot (master/stack layout only)
+    /// Rotate windows toward the first main position in Master Stack
     RotateMasterStackNext,
-    /// Rotate windows away from the first master slot (master/stack layout only)
+    /// Rotate windows away from the first main position in Master Stack
     RotateMasterStackPrev,
     /// Swap two windows by window id (`WindowId { pid: ..., idx: ... }`)
     SwapWindows { a: String, b: String },
@@ -355,7 +351,7 @@ enum LayoutCommands {
 
 #[derive(Subcommand)]
 enum ConfigCommands {
-    /// Update animation settings
+    /// Turn animations on or off
     SetAnimate { value: String },
     /// Set the animation duration in seconds
     SetAnimationDuration { value: f64 },
@@ -364,7 +360,7 @@ enum ConfigCommands {
     /// Set the motion style (spring, linear, ease_out_cubic, etc.)
     SetAnimationEasing { value: String },
 
-    /// Update mouse settings
+    /// Choose whether the pointer moves to the newly focused window
     SetMouseFollowsFocus {
         #[arg(action = clap::ArgAction::Set)]
         value: bool,
@@ -380,7 +376,7 @@ enum ConfigCommands {
         value: bool,
     },
 
-    /// Update layout settings
+    /// Set the distance between overlapping windows in Stack
     SetStackOffset { value: f64 },
     /// Set the default stack orientation behavior. Value should be one of:
     /// "perpendicular", "same", "horizontal", or "vertical"
@@ -395,11 +391,11 @@ enum ConfigCommands {
     /// Set the horizontal and vertical gaps between windows
     SetInnerGaps { horizontal: f64, vertical: f64 },
 
-    /// Update workspace settings
+    /// Name workspaces in the order they appear
     SetWorkspaceNames { names: Vec<String> },
 
-    /// Generic set: set an arbitrary config key (dot-separated path) to a JSON value.
-    /// Example: rift-cli execute config set --key settings.animate --value true
+    /// Change one setting by its path. For example, `rift-cli execute config set settings.animate true`
+    /// turns on animations.
     Set {
         /// Dot-separated key path (e.g. settings.animate or settings.layout.gaps.outer.top)
         key: String,
@@ -408,23 +404,23 @@ enum ConfigCommands {
         value: String,
     },
 
-    /// Get current config
+    /// Show the current settings as JSON
     Get,
 
-    /// Save current config to file
+    /// Write the current settings to the active configuration file
     Save,
 
-    /// Reload config from file
+    /// Read and validate the file. If validation fails, Rift keeps the previous settings
     Reload,
 }
 
 #[derive(Subcommand)]
 enum MissionControlCommands {
-    /// Show all workspaces in mission control
+    /// Show all workspaces in Overview
     ShowAll,
-    /// Show current workspace in mission control
+    /// Open the same Overview as show-all. Press F to fit the selected workspace
     ShowCurrent,
-    /// Dismiss mission control
+    /// Close Overview
     Dismiss,
 }
 
